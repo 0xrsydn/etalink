@@ -471,7 +471,7 @@ pub fn commit(
         return rustix::fs::renameat(parent, temporary, parent, destination)
             .map_err(|error| commit_error(destination, error, diagnostics));
     }
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     {
         match rustix::fs::renameat_with(
             parent,
@@ -482,25 +482,8 @@ pub fn commit(
         ) {
             Ok(()) => return Ok(()),
             Err(Errno::EXIST) => return Err(existing_refusal(destination, diagnostics)),
-            // A filesystem that cannot express `RENAME_NOREPLACE` falls through
-            // to the atomic hard-link commit below.
-            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {}
-            Err(error) => return Err(commit_error(destination, error, diagnostics)),
-        }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        match rustix::fs::renameat_with(
-            parent,
-            temporary,
-            parent,
-            destination,
-            rustix::fs::RenameFlags::EXCL,
-        ) {
-            Ok(()) => return Ok(()),
-            Err(Errno::EXIST) => return Err(existing_refusal(destination, diagnostics)),
-            // A filesystem that cannot express `RENAME_EXCL` falls through to
-            // the atomic hard-link commit below.
+            // A filesystem that cannot express `RENAME_NOREPLACE` / `RENAME_EXCL`
+            // falls through to the atomic hard-link commit below.
             Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {}
             Err(error) => return Err(commit_error(destination, error, diagnostics)),
         }

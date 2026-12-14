@@ -5,7 +5,7 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
+[allowlist]
 description = "Synthetic 0123456789abcdef hex placeholders in unit/integration tests"
 regexTarget = "secret"
 regexes = [
