@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data viewer fixture</title>
+<!-- DuckDB's module imports the bare specifier "apache-arrow"; the import map
+     names a shim over the UMD build that the classic script below defines. -->
+<script type="importmap">{"imports":{"apache-arrow":"./arrow-shim.mjs"}}</script>
+<script src="vendor/Arrow.es2015.min.js"></script>
+<script src="probes.js"></script>
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<h1>Data viewer fixture</h1>
+<p id="status">loading</p>
+</body>
+</html>

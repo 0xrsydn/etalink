@@ -1,0 +1,25 @@
+[package]
+name = "etalink-props"
+description = "Property-based and stateful model tests for Etalink using Hegel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+bytes.workspace = true
+etalink-core.workspace = true
+etalink-db.workspace = true
+etalink-server.workspace = true
+etalink-store.workspace = true
+futures-util = "0.3.34"
+hegeltest = "0.54.5"
+serde_json.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

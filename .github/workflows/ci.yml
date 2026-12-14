@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Minimal default permissions: never grant write access to PR workflows.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nix-linux:
+    name: Nix Checks (x86_64-linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+        with:
+          # Optional read-only binary cache configured via repository variables
+          # (NIX_CACHE_URL and NIX_CACHE_PUBLIC_KEY). No write secrets are ever
+          # exposed to pull requests; Nix verifies every NAR signature locally.
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = false
+            ${{ vars.NIX_CACHE_URL != '' && format('extra-substituters = {0}', vars.NIX_CACHE_URL) || '' }}
+            ${{ vars.NIX_CACHE_PUBLIC_KEY != '' && format('extra-trusted-public-keys = {0}', vars.NIX_CACHE_PUBLIC_KEY) || '' }}
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Run Nix flake checks (non-VM)
+        run: |
+          nix build --no-link --print-build-logs \
+            .#checks.x86_64-linux.fmt \
+            .#checks.x86_64-linux.deny \
+            .#checks.x86_64-linux.audit \
+            .#checks.x86_64-linux.clippy \
+            .#checks.x86_64-linux.doc \
+            .#checks.x86_64-linux.package \
+            .#checks.x86_64-linux.tests-etalink-core \
+            .#checks.x86_64-linux.tests-etalink-db \
+            .#checks.x86_64-linux.tests-etalink-store \
+            .#checks.x86_64-linux.tests-etalink-server \
+            .#checks.x86_64-linux.tests-etalink-cli \
+            .#checks.x86_64-linux.tests-etalink-props \
+            .#checks.x86_64-linux.e2e
+
+  nix-nixos-vm:
+    name: NixOS Module VM Test (x86_64-linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enable KVM access for Nix build sandbox
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod a+rw /dev/kvm
+          fi
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = false
+            system-features = nixos-test benchmark big-parallel kvm
+            ${{ vars.NIX_CACHE_URL != '' && format('extra-substituters = {0}', vars.NIX_CACHE_URL) || '' }}
+            ${{ vars.NIX_CACHE_PUBLIC_KEY != '' && format('extra-trusted-public-keys = {0}', vars.NIX_CACHE_PUBLIC_KEY) || '' }}
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Run NixOS module VM test
+        run: nix build --no-link --print-build-logs .#checks.x86_64-linux.nixos-module
+
+  nix-macos-cli:
+    name: Nix CLI & Core Tests (aarch64-darwin)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = false
+            ${{ vars.NIX_CACHE_URL != '' && format('extra-substituters = {0}', vars.NIX_CACHE_URL) || '' }}
+            ${{ vars.NIX_CACHE_PUBLIC_KEY != '' && format('extra-trusted-public-keys = {0}', vars.NIX_CACHE_PUBLIC_KEY) || '' }}
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Run CLI & Core checks on macOS
+        run: |
+          nix build --no-link --print-build-logs \
+            .#checks.aarch64-darwin.tests-etalink-core \
+            .#checks.aarch64-darwin.tests-etalink-cli
+
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-build:
+    name: Docker Image Build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

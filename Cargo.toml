@@ -1,0 +1,62 @@
+# Etalink workspace manifest.
+[workspace]
+resolver = "3"
+members = [
+    "crates/etalink-cli",
+    "crates/etalink-core",
+    "crates/etalink-db",
+    "crates/etalink-e2e",
+    "crates/etalink-props",
+    "crates/etalink-server",
+    "crates/etalink-store",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/0xrsydn/etalink"
+homepage = "https://github.com/0xrsydn/etalink"
+# Declared minimum: `time` 0.3.47, the first release without RUSTSEC-2026-0009,
+# requires 1.88, and every other current dependency declares 1.88 or lower. The
+# pinned development environment ships rustc 1.94.0; see docs/DEVELOPMENT.md.
+# Confirm a lower MSRV by building with that toolchain before claiming one.
+rust-version = "1.94.0"
+publish = false
+
+[workspace.dependencies]
+async-trait = "0.1.92"
+axum = "0.8.9"
+bytes = "1.12.1"
+clap = { version = "4.6.7", features = ["derive"] }
+futures-core = "0.3.34"
+getrandom = "0.4.3"
+http-body-util = "0.1.5"
+# `client` posts counted views to a local Umami (etalink-server umami.rs).
+hyper = { version = "1.11.1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1.21", features = ["service", "tokio"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+toml = "0.8.23"
+rpassword = "7"
+thiserror = "2.0.21"
+tokio = { version = "1.53.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower = { version = "0.5.3", features = ["util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# Local crates.
+etalink-cli = { path = "crates/etalink-cli" }
+etalink-core = { path = "crates/etalink-core" }
+etalink-db = { path = "crates/etalink-db" }
+etalink-server = { path = "crates/etalink-server" }
+etalink-store = { path = "crates/etalink-store" }
+
+[workspace.lints.rust]
+# Application unsafe code is forbidden. Dependencies are unaffected.
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[profile.release]
+# Strip debug info in release binaries to keep published images and binaries small.
+debug = 0

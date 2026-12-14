@@ -1,0 +1,13 @@
+# Gitleaks configuration for Etalink CI.
+#
+# Extends the default ruleset and allowlists only synthetic repeating
+# `0123456789abcdef` test placeholders whose Shannon entropy happens to hit 4.0.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic 0123456789abcdef hex placeholders in unit/integration tests"
+regexTarget = "secret"
+regexes = [
+    '''^(0123456789abcdef)+$''',
+]

@@ -1,0 +1,14 @@
+# The offline cleanup pass; see docs/DEPLOYMENT.md. It needs the data
+# directory to itself, so it stops the listener and starts it again, even
+# when the pass fails. Install as /etc/systemd/system/etalink-cleanup.service.
+[Unit]
+Description=Etalink offline cleanup pass
+
+[Service]
+Type=oneshot
+User=etalink
+Group=etalink
+# `+` runs these two commands with full privileges despite User=.
+ExecStartPre=+/usr/bin/systemctl stop etalink.service
+ExecStart=/usr/local/bin/etalink-server --config /etc/etalink/config.toml cleanup --limit 1000
+ExecStopPost=+/usr/bin/systemctl start --no-block etalink.service

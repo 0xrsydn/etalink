@@ -1,0 +1,36 @@
+# Policy for `cargo deny check licenses bans sources`, run by the `deny` Nix
+# check. Advisories are a separate check (`audit`); see docs/DEVELOPMENT.md.
+
+[graph]
+# The systems the flake builds for. Crates used only on other targets are not
+# shipped and are not judged.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+all-features = true
+
+[licenses]
+# Every licence a dependency needs today, and no other. A new entry is a
+# decision: add it with the crate that needs it.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.93
+
+[licenses.private]
+# The workspace crates are MIT-licensed and unpublished.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no git dependency and no other registry.
+unknown-registry = "deny"
+unknown-git = "deny"

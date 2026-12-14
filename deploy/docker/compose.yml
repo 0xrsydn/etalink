@@ -1,0 +1,27 @@
+# Hardened Docker Compose deployment for Etalink; see docs/DEPLOYMENT.md.
+#
+# Etalink's private listener binds loopback or a literal Tailscale address
+# (100.64.0.0/10, fd7a:115c:a1e0::/48) and refuses wildcard/bridge binds.
+# `network_mode: host` lets it bind host loopback (127.0.0.1:8788 for a local
+# reverse proxy like Caddy or cloudflared) and a host tailnet IP directly.
+services:
+  etalink:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: etalink:local
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=64m
+    volumes:
+      - etalink-data:/var/lib/etalink
+      - ./config.toml:/etc/etalink/config.toml:ro
+
+volumes:
+  etalink-data:

@@ -1,0 +1,8 @@
+# Caddy in front of the public viewer; see docs/DEPLOYMENT.md. Drop
+# `*.example.page` without direct sites. The wildcard name needs a DNS
+# challenge: add `tls { dns <provider> ... }` with that provider's plugin.
+share.example.com, *.example.page {
+	@write not method GET HEAD OPTIONS
+	respond @write 405
+	reverse_proxy 127.0.0.1:8788
+}

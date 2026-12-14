@@ -1,0 +1,18 @@
+[package]
+name = "etalink-e2e"
+description = "End-to-end tests: the real etalink-server and etalink binaries over loopback HTTP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The tests start the built binaries as subprocesses and speak HTTP/1.1 over
+# `std::net`, so this crate links no workspace crate and needs no HTTP client.
+[dependencies]
+serde_json.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

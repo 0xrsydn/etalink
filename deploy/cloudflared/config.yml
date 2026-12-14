@@ -1,0 +1,11 @@
+# A locally managed Cloudflare Tunnel in front of the public viewer; see
+# docs/DEPLOYMENT.md. Check it with
+# `cloudflared tunnel --config config.yml ingress validate`.
+tunnel: <tunnel id>
+credentials-file: /etc/cloudflared/<tunnel id>.json
+ingress:
+  - hostname: share.example.com
+    service: http://127.0.0.1:8788
+  - hostname: "*.example.page"
+    service: http://127.0.0.1:8788
+  - service: http_status:404

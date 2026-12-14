@@ -1,0 +1,11 @@
+/target/
+/result
+/result-*
+/.env
+/.env.*
+/.local-state/
+/.omp/
+__pycache__/
+/.ruff_cache/
+/AGENTS.local.md
+/.hegel/

@@ -1,0 +1,43 @@
+[package]
+name = "etalink-store"
+description = "Bounded streaming filesystem and S3-compatible object storage adapters for Etalink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+etalink-core.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+futures-core.workspace = true
+# B3 additions (approved by the coordinator in the B3 brief). Versions are
+# declared here rather than in the coordinator-owned `[workspace.dependencies]`.
+futures-util = { version = "0.3.34", features = ["std"] }
+# Bridge from the crate's `ByteStream` to the SDK body type used by
+# `aws-sdk-s3` (`ByteStream::from_body_1_x`). Both crates are already in the
+# workspace lock via `etalink-server`.
+http-body = "1"
+http-body-util = "0.1.5"
+sha2 = "0.10.9"
+tokio = { version = "1.53.1", features = ["fs", "io-util", "rt"] }
+# Garage/S3 adapter. TLS uses the SDK's rustls/aws-lc backend
+# (`default-https-client`); the adapter never falls back to AWS defaults, so no
+# region or endpoint is resolved implicitly. Do not enable the SDK's `rustls`
+# feature: it adds the legacy hyper 0.14 and rustls 0.21 stack, which carries
+# open advisories and is not used.
+aws-sdk-s3 = { version = "1", default-features = false, features = [
+    "behavior-version-latest",
+    "http-1x",
+    "default-https-client",
+    "rt-tokio",
+] }
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile = "3.21.0"
+
+[lints]
+workspace = true

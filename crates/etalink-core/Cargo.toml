@@ -1,0 +1,24 @@
+[package]
+name = "etalink-core"
+description = "Shared domain types, DTOs, bundle validation, limits, and error codes for Etalink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+getrandom.workspace = true
+serde.workspace = true
+# Bundle validation decodes untrusted documents itself (manifest bytes,
+# `POST /v1/uploads` bodies, limit configuration) so that unknown members,
+# unsupported kinds, and typed configuration errors get the contract error codes.
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

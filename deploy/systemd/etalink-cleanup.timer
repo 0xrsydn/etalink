@@ -1,0 +1,12 @@
+# Runs etalink-cleanup.service daily. Install as
+# /etc/systemd/system/etalink-cleanup.timer.
+[Unit]
+Description=Daily Etalink cleanup
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

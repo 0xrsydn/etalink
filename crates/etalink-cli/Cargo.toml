@@ -1,0 +1,57 @@
+[package]
+name = "etalink-cli"
+description = "Command-line client and stdio MCP adapter for Etalink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "etalink"
+path = "src/main.rs"
+
+[dependencies]
+etalink-core.workspace = true
+# `env` lets `--endpoint` read ETALINK_ENDPOINT; the credential variable is read
+# directly, so a token value is never displayed as an argument default.
+clap = { workspace = true, features = ["env"] }
+# Streaming request bodies: the body is an `impl Stream` of bounded chunks.
+futures-core.workspace = true
+# Random per-attempt idempotency keys. A workspace dependency that is already in
+# Cargo.lock; no second source of randomness is introduced.
+getrandom.workspace = true
+# Constants only: `O_NOFOLLOW` and `O_DIRECTORY`. All filesystem work is done
+# through `std`, whose metadata calls are `fstat` on the opened handle.
+libc = "0.2.189"
+# Safe `*at` syscall wrappers (`openat`, `mkdirat`, `statat`, `renameat2`,
+# `linkat`, `unlinkat`) for descriptor-relative destination handling: the
+# download root is pinned once and every later lookup, creation, and publication
+# is relative to a handle, so a swapped path component cannot redirect a write.
+# Already in the lock file through `tempfile`; no new crate is introduced.
+rustix = { version = "1.1.5", features = ["fs"] }
+# HTTP/1.1 client over loopback. TLS features are deliberately absent: the
+# contract for this wave is a loopback listener with no TLS termination, and the
+# client refuses any endpoint that is not a literal loopback address. The
+# `stream` feature provides both `Body::wrap_stream` and `Response::chunk`, which
+# the upload and download paths need.
+reqwest = { version = "0.12.28", default-features = false, features = ["stream"] }
+serde.workspace = true
+serde_json.workspace = true
+# Digest verification of uploaded and downloaded bytes.
+sha2 = "0.10.9"
+# Extra features over the workspace dependency: `fs` and `io-util` stream local
+# files, `sync` carries bounded chunks from the reader task to the request body,
+# `time` bounds the requests that release an upload after an interrupt.
+# `io-std` gives `etalink mcp` asynchronous stdin and stdout; it adds no crate.
+tokio = { workspace = true, features = ["fs", "io-std", "io-util", "sync", "time"] }
+
+[dev-dependencies]
+# Disposable in-process stub server for the CLI tests; never a real endpoint.
+axum.workspace = true
+tempfile = "3.27.0"
+tokio.workspace = true
+
+[lints]
+workspace = true

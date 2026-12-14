@@ -1,0 +1,25 @@
+# Etalink for any Linux host with systemd; see docs/DEPLOYMENT.md.
+# Install as /etc/systemd/system/etalink.service.
+[Unit]
+Description=Etalink: private upload API and public viewer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=etalink
+Group=etalink
+ExecStart=/usr/local/bin/etalink-server --config /etc/etalink/config.toml
+# A tailnet address may not exist yet at boot; the bind fails and is retried.
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/etalink
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

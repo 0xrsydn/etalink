@@ -1,0 +1,7 @@
+{
+  "name": "etalink-artifacts",
+  "locationHint": "wnam",
+  "storageClass": "Standard",
+  "publicAccess": false,
+  "abortIncompleteMultipartUploadsAfterDays": 7
+}
