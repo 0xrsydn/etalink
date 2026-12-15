@@ -892,7 +892,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-cli"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "clap",
@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-db"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "etalink-core",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-e2e"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -945,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-props"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "bytes",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-server"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "ab_glyph",
  "axum",
@@ -991,7 +991,7 @@ dependencies = [
 
 [[package]]
 name = "etalink-store"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-trait",
  "aws-sdk-s3",

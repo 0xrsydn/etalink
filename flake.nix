@@ -91,7 +91,7 @@
           commonArgs = {
             inherit src;
             pname = "etalink";
-            version = "0.1.0";
+            version = "0.0.1";
             strictDeps = true;
             # aws-lc-sys (TLS for the S3 adapter) builds C code with CMake.
             nativeBuildInputs = [
