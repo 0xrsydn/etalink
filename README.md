@@ -1,15 +1,19 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Etalink — Self-hostable artifact sharing for humans and AI agents" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.png">
+    <img src="assets/banner-light.png" alt="Etalink — Self-hostable artifact sharing for humans and AI agents" width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/0xrsydn/etalink/actions/workflows/ci.yml"><img src="https://github.com/0xrsydn/etalink/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/0xrsydn/etalink/tags"><img src="https://img.shields.io/github/v/tag/0xrsydn/etalink?label=version&color=3946db" alt="Version"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.94%2B-orange?logo=rust&logoColor=white" alt="Rust 1.94+"></a>
-  <a href="flake.nix"><img src="https://img.shields.io/badge/nix-flake-5277C3?logo=nixos&logoColor=white" alt="Nix Flake"></a>
-  <a href="docs/MCP.md"><img src="https://img.shields.io/badge/MCP-stdio-4f46e5" alt="MCP stdio"></a>
-  <a href="docs/DEPLOYMENT.md"><img src="https://img.shields.io/badge/CLI-Linux%20%7C%20macOS-2563eb" alt="CLI Linux and macOS"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://github.com/0xrsydn/etalink/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xrsydn/etalink/ci.yml?branch=main&style=flat-square&label=ci" alt="CI"></a>
+  <a href="https://github.com/0xrsydn/etalink/tags"><img src="https://img.shields.io/github/v/tag/0xrsydn/etalink?style=flat-square&label=version&color=1D4ED8" alt="Version"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.94%2B-0F1E3A?style=flat-square&logo=rust&logoColor=white" alt="Rust 1.94+"></a>
+  <a href="flake.nix"><img src="https://img.shields.io/badge/nix-flake-1E3A5F?style=flat-square&logo=nixos&logoColor=white" alt="Nix Flake"></a>
+  <a href="docs/MCP.md"><img src="https://img.shields.io/badge/mcp-stdio-1D4ED8?style=flat-square" alt="MCP stdio"></a>
+  <a href="docs/DEPLOYMENT.md"><img src="https://img.shields.io/badge/cli-linux%20%7C%20macos-0F1E3A?style=flat-square" alt="CLI Linux and macOS"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1E3A5F?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
