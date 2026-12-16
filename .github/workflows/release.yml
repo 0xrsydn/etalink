@@ -67,14 +67,8 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    name: Build macOS CLI (${{ matrix.target }})
+    name: Build macOS CLI (aarch64 + x86_64)
     runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - aarch64-apple-darwin
-          - x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,7 +76,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.94.0
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Resolve tag and build revision
         id: meta
         run: |
@@ -91,23 +85,22 @@ jobs:
           REV="$(git rev-parse HEAD)"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "rev=${REV}" >> "$GITHUB_OUTPUT"
-      - name: Build etalink CLI
+      - name: Build and package macOS CLI targets
         env:
           ETALINK_BUILD_REVISION: ${{ steps.meta.outputs.rev }}
         run: |
-          cargo build --release --locked --target "${{ matrix.target }}" -p etalink-cli
-          strip "target/${{ matrix.target }}/release/etalink"
-      - name: Package release archive
-        run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          TARGET="${{ matrix.target }}"
-          NAME="etalink-${TAG}-${TARGET}"
-          mkdir -p "dist/${NAME}"
-          cp "target/${TARGET}/release/etalink" LICENSE README.md "dist/${NAME}/"
-          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          for TARGET in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "${TARGET}" -p etalink-cli
+            strip "target/${TARGET}/release/etalink"
+            NAME="etalink-${TAG}-${TARGET}"
+            mkdir -p "dist/${NAME}"
+            cp "target/${TARGET}/release/etalink" LICENSE README.md "dist/${NAME}/"
+            tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.target }}
+          name: release-macos
           path: dist/*.tar.gz
           if-no-files-found: error
 
