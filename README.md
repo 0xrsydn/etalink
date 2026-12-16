@@ -1,165 +1,188 @@
-# Etalink
+<p align="center">
+  <img src="assets/banner.svg" alt="Etalink — Self-hostable artifact sharing for humans and AI agents" width="100%">
+</p>
 
-Publish finished files — an HTML report, a built site, a chart, a dataset —
-from the command line or an agent, and share them through read-only links on
-your own domain.
+<p align="center">
+  <a href="https://github.com/0xrsydn/etalink/actions/workflows/ci.yml"><img src="https://github.com/0xrsydn/etalink/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/0xrsydn/etalink/tags"><img src="https://img.shields.io/github/v/tag/0xrsydn/etalink?label=version&color=3946db" alt="Version"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.94%2B-orange?logo=rust&logoColor=white" alt="Rust 1.94+"></a>
+  <a href="flake.nix"><img src="https://img.shields.io/badge/nix-flake-5277C3?logo=nixos&logoColor=white" alt="Nix Flake"></a>
+  <a href="docs/MCP.md"><img src="https://img.shields.io/badge/MCP-stdio-4f46e5" alt="MCP stdio"></a>
+  <a href="docs/DEPLOYMENT.md"><img src="https://img.shields.io/badge/CLI-Linux%20%7C%20macOS-2563eb" alt="CLI Linux and macOS"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <strong>Own your artifacts — no vendor lock-in to platform-bound AI publishers.</strong><br>
+  Publish finished HTML reports, interactive WASM/JS apps, datasets, charts, and media from your terminal or AI coding agent to read-only links on your own domain.
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> &middot;
+  <a href="#why-etalink">Why Etalink</a> &middot;
+  <a href="#cli-and-agent-usage">CLI &amp; Agents</a> &middot;
+  <a href="#self-hosting">Self-Hosting</a> &middot;
+  <a href="#security-model">Security</a> &middot;
+  <a href="#documentation">Docs</a>
+</p>
+
+---
 
 ```bash
 etalink publish ./report.html --kind web --title "Q3 report" --public
-# https://share.example.com/p/q3-report-pub_…/
+# https://share.example.com/p/q3-report-pub_...
 ```
 
-- A private upload API, reached over loopback or a Tailscale address with a
-  bearer secret, and a CLI (`etalink`) and MCP adapter (`etalink mcp`) that
-  talk to it.
-- A public viewer behind your TLS front. Pages run under a sandboxing content
-  security policy by default; uploads are never executed on the server.
-- One Rust binary per side, SQLite metadata, and files on local disk or in an
-  S3-compatible bucket (Garage, MinIO, AWS S3, Cloudflare R2).
+## Why Etalink
 
-Public links are for non-sensitive content: anyone with the URL can read it,
-and a downloaded copy cannot be recalled. Status: prototype, running in
-production for its author. The security design is a set of requirements, not
-an audit.
+AI coding agents and scripts produce finished files — interactive dashboards, static web apps, WASM demos, Parquet datasets, rendered videos — that you want to share with a single link without handing them to a proprietary platform.
 
-## Try it locally
+| Capability | What Etalink provides |
+| --- | --- |
+| **Static files only** | Accepts finished files and bundles; never executes uploads, runs user-supplied builds, or transcodes media on the server. |
+| **Sandboxed by default** | Public pages run under a strict `Content-Security-Policy` sandbox (`sandbox allow-scripts allow-downloads`, no `allow-same-origin`). |
+| **Direct isolated origins** | Optional `--mode direct` serves web bundles on per-artifact origins (`https://<id>.sites.example.com/`) with COOP/COEP for browser storage, workers, and multi-threaded `SharedArrayBuffer` / WASM ([`docs/DIRECT_SITES.md`](docs/DIRECT_SITES.md)). |
+| **Agent-native workflow** | Scriptable CLI (`--json`, stable exit codes), built-in `etalink setup` skill installer for coding agents, and an `etalink mcp` stdio server ([`docs/MCP.md`](docs/MCP.md)). |
+| **Single binary, flexible storage** | One Rust server binary + SQLite metadata, storing objects on local disk or any S3-compatible bucket (Garage, MinIO, AWS S3, Cloudflare R2). |
+| **Media, range reads & previews** | HTTP `206` byte-range streaming (MP4, PMTiles, ONNX/GGUF weights, Parquet), DuckDB-WASM data viewer ([`docs/DATA_VIEWER.md`](docs/DATA_VIEWER.md)), Open Graph link-preview cards, and optional view counts. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Agent["CLI / AI Agent<br/>(etalink / etalink mcp)"] -->|Bearer token over loopback or tailnet| Private["etalink-server<br/>Private API"]
+  Private --> DB[(SQLite metadata)]
+  Private --> Store[(Disk / S3 / R2 / Garage)]
+  Public["etalink-server<br/>Public Viewer"] --> DB
+  Public --> Store
+  TLS["Reverse Proxy / TLS<br/>(Caddy / Cloudflare)"] --> Public
+  Browser["Viewer Browser"] -->|Sandboxed /p/... or Direct Origin| TLS
+```
+
+## Quickstart
+
+Run the server and publish your first bundle locally in under a minute:
 
 ```bash
-nix build                      # result/bin/etalink-server and result/bin/etalink
+# Build with Nix (or use `cargo build --release` with Rust 1.94+)
+nix build
+
 DATA=$(mktemp -d)
 result/bin/etalink-server provision --data-dir "$DATA" --namespace owner \
   --scope upload --scope read_private --scope delete --scope publish_public \
   --secret-file "$DATA/token"
-result/bin/etalink-server --data-dir "$DATA" --bind 127.0.0.1:8787 \
-  --public-bind 127.0.0.1:8788 --public-base-url http://127.0.0.1:8788 &
+
+result/bin/etalink-server --data-dir "$DATA" \
+  --bind 127.0.0.1:8787 \
+  --public-bind 127.0.0.1:8788 \
+  --public-base-url http://127.0.0.1:8788 &
+
 ETALINK_TOKEN=$(cat "$DATA/token") result/bin/etalink \
-  --endpoint http://127.0.0.1:8787 publish ./some-site --directory --public
+  --endpoint http://127.0.0.1:8787 \
+  publish ./some-site --directory --public
 ```
 
-Open the printed URL. Without Nix, `cargo build --release` builds the same
-binaries (Rust 1.94 or later).
+Open the printed URL in your browser. To run in a container instead, see [`Dockerfile`](Dockerfile) and [`deploy/docker/compose.yml`](deploy/docker/compose.yml).
 
-## Run your own
-
-- **Docker:** multi-stage `Dockerfile` and Compose template in
-  [`deploy/docker/compose.yml`](deploy/docker/compose.yml).
-- **NixOS:** `nixosModules.etalink` runs the server with declared credentials,
-  the cleanup timer, and optionally Caddy. See [`docs/NIXOS.md`](docs/NIXOS.md).
-- **Any Linux host:** systemd units, and recipes for Caddy, Cloudflare Tunnel,
-  a tailnet-only instance, and login gates, in
-  [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
-- **CLI on Linux & macOS:** `etalink` and `etalink mcp` build natively on both
-  Linux and macOS (`cargo build --release -p etalink-cli`).
-- **Configuration:** one TOML file — storage, limits, link-preview cards,
-  view counts, site domains — in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
-  `etalink-server init` writes one, and `etalink-server storage check`
-  validates it.
-
-## Use it
+## CLI and Agent Usage
 
 ```bash
-export ETALINK_ENDPOINT=http://100.x.y.z:8787   # the server's tailnet address
-export ETALINK_TOKEN=...                        # or --token-file
-etalink publish ./report.html --kind web --title "Report" --public
-etalink publish ./site --directory --public     # index.html → web bundle
-etalink publish ./site --directory --update art_…  # new version, same URL
-etalink publish ./site --directory --temporary 7d  # public for 7 days, then deleted
-etalink check ./site --directory --server       # what the server would accept
-etalink list --kind web --title chart --public
-etalink make-private art_…
+export ETALINK_ENDPOINT=http://100.x.y.z:8787   # server loopback or tailnet address
+export ETALINK_TOKEN=...                        # or pass --token-file
+
+# Publish single files, directory sites, direct-origin WASM apps, or media
+etalink publish ./report.html --kind web --title "Q3 Report" --public
+etalink publish ./site --directory --public
+etalink publish ./wasm-app --directory --mode direct --public
+etalink publish ./demo.mp4 --kind media --title "Demo" --public
+
+# Lifecycle management
+etalink publish ./site --directory --update art_...       # new version, same URL
+etalink publish ./site --directory --temporary 7d         # public for 7 days, then deleted
+etalink publish ./site --directory --trial 1h             # separate temporary preview copy
+etalink check ./site --directory --server                 # dry-run against server limits
+etalink list --kind web --title report --public
+etalink make-private art_...                              # revoke link on next request
 etalink delete art_A art_B
 ```
 
-To teach a coding agent to publish with the CLI, install the Etalink skill
-for it. Nothing is overwritten without `--force`, and no agent setting changes:
+### AI Coding Agents & MCP
+
+Install the bundled agent skill without modifying agent settings (nothing is overwritten without `--force`):
 
 ```bash
-etalink setup antigravity claude codex  # ~/.gemini/config/skills, ~/.claude/skills, ~/.agents/skills (Codex and pi)
-etalink setup agy --dry-run             # alias for antigravity; show what would be written
-etalink setup --print                   # the skill on stdout, for any other agent
+etalink setup antigravity claude codex  # ~/.gemini/config/skills, ~/.claude/skills, ~/.agents/skills
+etalink setup agy --dry-run             # preview what would be written
+etalink setup --print                   # print the skill to stdout for any other agent
 ```
 
-Every command takes `--json` and exits with a stable code, so scripts and
-agents can drive it. `etalink mcp` exposes the same commands as Model Context
-Protocol tools over stdio ([`docs/MCP.md`](docs/MCP.md)).
+Or connect any MCP client over stdio (`etalink mcp` stays read-only / private-only unless explicit `--allow` flags are passed; see [`docs/MCP.md`](docs/MCP.md)):
 
-## Features
+```json
+{
+  "mcpServers": {
+    "etalink": {
+      "command": "etalink",
+      "args": ["mcp", "--root", "/path/to/workspace", "--allow", "upload"]
+    }
+  }
+}
+```
 
-- **Links:** a public link always serves the newest version;
-  `make-public --version` pins one; `--expires-in` ends a link at a set time;
-  `make-private` or `delete` ends it on the next request.
-- **Scheduled deletion:** `--delete-after 30d`, or `--temporary 7d` to share
-  and then delete.
-- **Trial copies:** `--trial 1h` publishes the same input as a separate
-  temporary artifact to review before it goes live.
-- **Link previews** (`[public.link_preview]`): Open Graph tags and a generated
-  card, with your template, fonts, colors, and site name; `--description` and
-  `--preview-image` per artifact.
-- **Direct sites** (`--mode direct`, with a site domain): a web bundle served
-  from an origin of its own, with browser storage, workers, and
-  `SharedArrayBuffer` ([`docs/DIRECT_SITES.md`](docs/DIRECT_SITES.md)).
-- **Data viewer** (`data-viewer-v1`): Parquet files queried in the viewer's
-  browser with DuckDB-WASM ([`docs/DATA_VIEWER.md`](docs/DATA_VIEWER.md)).
-- **Range reads** from pages, for PMTiles, model weights, and other large
-  files.
-- **View counts** (`[public.view_counts]`), optionally forwarded to Umami.
+## Self-Hosting
 
-What is supported, and what is refused explicitly, is defined in
-[`docs/API_CONTRACT.md`](docs/API_CONTRACT.md). Not implemented: share grants
-and per-viewer links, and browser sessions.
+| Method | What is included | Guide |
+| --- | --- | --- |
+| **Docker** | Hardened multi-stage [`Dockerfile`](Dockerfile) (non-root UID `10001`, read-only rootfs) + [`deploy/docker/compose.yml`](deploy/docker/compose.yml) | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| **NixOS** | `nixosModules.etalink` with declared credentials, cleanup timer, and optional Caddy integration | [`docs/NIXOS.md`](docs/NIXOS.md) |
+| **Linux systemd** | Systemd units + reverse-proxy recipes for Caddy, Cloudflare Tunnel, tailnet-only setups, and auth gates | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| **CLI (Linux & macOS)** | `etalink` and `etalink mcp` build natively on Linux and macOS (`cargo build --release -p etalink-cli`) | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) |
 
-## Build and test
+One TOML file configures storage, limits, link-preview cards, view counts, and site domains. `etalink-server init` writes a starter file and `etalink-server storage check` validates it.
+
+## Security Model
+
+- **Public links are bearer capabilities** meant for non-sensitive content: anyone with the URL can read it, and downloaded copies cannot be recalled.
+- **Unfinished uploads stay private** and unreadable; private routes authorize before disclosing data or metadata; paths, manifests, and media types are treated as untrusted.
+- **Status:** Early release (`v0.0.1`), running in production for its author. Automated tests, Hegel property checks, and reviews are not a formal security audit.
+- **Not implemented:** per-viewer share grants and browser login sessions (see [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) and [`SECURITY.md`](SECURITY.md)).
+
+## Development and Testing
 
 ```bash
 nix develop --command cargo build --workspace
 nix develop --command cargo clippy --workspace --all-targets -- -D warnings
 nix develop --command cargo test --workspace
-nix flake check      # package, lints, docs, audit, licences, tests, e2e, and the NixOS VM test
-nix develop .#browser --command tests/browser/run.sh   # headless-browser suites (separate)
+nix flake check                                         # fmt, deny, audit, clippy, docs, unit/props/e2e tests, NixOS VM test
+nix develop .#browser --command tests/browser/run.sh    # Playwright headless-browser suite
 ```
 
-[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) covers the pinned toolchain and
-every check; [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) what each suite
-covers.
+## Repository Layout
 
-## Layout
-
-```text
-crates/etalink-core    identifiers, DTOs, validation, limits, errors
-crates/etalink-store   bounded filesystem and S3-compatible storage adapters
-crates/etalink-db      SQLite metadata, policy, lifecycle, quota, cleanup
-crates/etalink-server  private API, public viewer, and credential provisioning
-crates/etalink-cli     the etalink client and its MCP adapter
-crates/etalink-e2e     tests only: the real server and CLI binaries over loopback
-crates/etalink-props   tests only: Hegel property-based and stateful model tests
-nix/                   the NixOS module and its VM test
-tests/browser          Playwright suites (nix develop .#browser)
-tests/compat           old/new client-server combinations against an earlier build
-deploy/docker          Docker Compose template for containerized deployment
-deploy/cloudflare-r2   R2 bucket helper (cf CLI or Alchemy)
-docs/                  contract, configuration, deployment, development
-```
+| Path | Purpose |
+| --- | --- |
+| `crates/etalink-core` | Identifiers, DTOs, validation, limits, media inspection, errors |
+| `crates/etalink-store` | Bounded filesystem and S3-compatible storage adapters |
+| `crates/etalink-db` | SQLite metadata, policy, lifecycle, quota, and two-phase cleanup |
+| `crates/etalink-server` | Private upload API, public viewer, Open Graph cards, credential provisioning |
+| `crates/etalink-cli` | `etalink` client CLI and `etalink mcp` stdio server |
+| `crates/etalink-e2e` | End-to-end tests driving real server and CLI binaries over loopback |
+| `crates/etalink-props` | Hegel property-based and stateful concurrency model tests |
+| `nix/` | NixOS module and QEMU/KVM integration test |
+| `deploy/` | Docker Compose, systemd units, Cloudflare Tunnel, and R2 helpers |
+| `tests/` | Playwright browser suites, compatibility harness, and benchmarks |
 
 ## Documentation
 
-- [API contract](docs/API_CONTRACT.md): what is implemented, including the
-  [public viewer](docs/API_CONTRACT.md#11-public-viewer)
-- [Configuration](docs/CONFIGURATION.md), [deployment](docs/DEPLOYMENT.md),
-  [NixOS module](docs/NIXOS.md)
-- [Development](docs/DEVELOPMENT.md), [test strategy](docs/TEST_STRATEGY.md),
-  [benchmarks](docs/BENCHMARKS.md)
-- [Reference system design](docs/reference-design/SYSTEM_DESIGN.md) and
-  [security requirements](docs/reference-design/SECURITY.md) (include future
-  requirements; the contract defines what exists)
-- [Security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md), and
-  [agent instructions](AGENTS.md)
+- [API Contract](docs/API_CONTRACT.md) — exact wire protocol, CLI/server guarantees, and [public viewer](docs/API_CONTRACT.md#11-public-viewer)
+- [Configuration](docs/CONFIGURATION.md) · [Deployment](docs/DEPLOYMENT.md) · [NixOS Module](docs/NIXOS.md)
+- [MCP Adapter](docs/MCP.md) · [Direct Sites](docs/DIRECT_SITES.md) · [Data Viewer](docs/DATA_VIEWER.md)
+- [Development](docs/DEVELOPMENT.md) · [Test Strategy](docs/TEST_STRATEGY.md) · [Benchmarks](docs/BENCHMARKS.md)
+- [Reference System Design](docs/reference-design/SYSTEM_DESIGN.md) · [Security Requirements](docs/reference-design/SECURITY.md)
+- [Security Policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Agent Instructions](AGENTS.md)
 
 ## License
 
-MIT ([`LICENSE`](LICENSE)). Bundled DejaVu Sans fonts keep their Bitstream Vera
-/ DejaVu license in
-[`crates/etalink-server/assets/fonts/LICENSE`](crates/etalink-server/assets/fonts/LICENSE).
+MIT ([`LICENSE`](LICENSE)). Bundled DejaVu Sans fonts keep their Bitstream Vera / DejaVu license in [`crates/etalink-server/assets/fonts/LICENSE`](crates/etalink-server/assets/fonts/LICENSE).
 
-Etalink was called "artifact sharing" until 2026-11-15. The former command
-names, environment variables, and configuration locations still work; see
-"Names from before the rename" in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+<sub>Etalink was named "artifact sharing" until 2026-11-15. Former command names, environment variables, and configuration paths remain supported; see "Names from before the rename" in <a href="docs/CONFIGURATION.md">docs/CONFIGURATION.md</a>.</sub>
