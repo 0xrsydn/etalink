@@ -1,0 +1,137 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing Git tag to build and attach release binaries to (e.g. v0.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build Linux (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: docker.io/library/rust:1.94-slim-bookworm@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb2
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake perl pkg-config ca-certificates git
+          rm -rf /var/lib/apt/lists/*
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Resolve tag and build revision
+        id: meta
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          REV="$(git rev-parse HEAD)"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "rev=${REV}" >> "$GITHUB_OUTPUT"
+      - name: Build etalink and etalink-server
+        env:
+          ETALINK_BUILD_REVISION: ${{ steps.meta.outputs.rev }}
+        run: |
+          cargo build --release --locked -p etalink-cli -p etalink-server
+          strip target/release/etalink target/release/etalink-server
+      - name: Package release archive
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          TARGET="${{ matrix.target }}"
+          NAME="etalink-${TAG}-${TARGET}"
+          mkdir -p "dist/${NAME}"
+          cp target/release/etalink target/release/etalink-server LICENSE README.md "dist/${NAME}/"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS CLI (${{ matrix.target }})
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          targets: ${{ matrix.target }}
+      - name: Resolve tag and build revision
+        id: meta
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          REV="$(git rev-parse HEAD)"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "rev=${REV}" >> "$GITHUB_OUTPUT"
+      - name: Build etalink CLI
+        env:
+          ETALINK_BUILD_REVISION: ${{ steps.meta.outputs.rev }}
+        run: |
+          cargo build --release --locked --target "${{ matrix.target }}" -p etalink-cli
+          strip "target/${{ matrix.target }}/release/etalink"
+      - name: Package release archive
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          TARGET="${{ matrix.target }}"
+          NAME="etalink-${TAG}-${TARGET}"
+          mkdir -p "dist/${NAME}"
+          cp "target/${TARGET}/release/etalink" LICENSE README.md "dist/${NAME}/"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release Assets
+    needs: [build-linux, build-macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS and upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cd dist
+          sha256sum etalink-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" etalink-*.tar.gz SHA256SUMS --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" etalink-*.tar.gz SHA256SUMS --generate-notes --title "Etalink ${TAG}" --repo "${{ github.repository }}"
+          fi

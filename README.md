@@ -22,6 +22,7 @@
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> &middot;
   <a href="#quickstart">Quickstart</a> &middot;
   <a href="#why-etalink">Why Etalink</a> &middot;
   <a href="#cli-and-agent-usage">CLI &amp; Agents</a> &middot;
@@ -62,6 +63,36 @@ flowchart LR
   TLS["Reverse Proxy / TLS<br/>(Caddy / Cloudflare)"] --> Public
   Browser["Viewer Browser"] -->|Sandboxed /p/... or Direct Origin| TLS
 ```
+
+## Install
+
+### Shell installer (Linux, macOS, NixOS)
+
+Installs verified release binaries (SHA-256 checked against `SHA256SUMS`) to `~/.local/bin` without `sudo`. Automatically detects OS/architecture (including macOS Rosetta 2) and routes to `nix profile install` on NixOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/0xrsydn/etalink/main/install.sh | sh
+```
+
+Common options (`--dry-run` previews without changing anything):
+
+```bash
+# Preview the resolved target and URL first
+curl -fsSL https://raw.githubusercontent.com/0xrsydn/etalink/main/install.sh | sh -s -- --dry-run
+
+# Pin a specific release, or install only the CLI (`etalink`)
+curl -fsSL https://raw.githubusercontent.com/0xrsydn/etalink/main/install.sh | sh -s -- --version v0.0.1 --component cli
+```
+
+### Other install methods
+
+| Platform / Tool | Command |
+| --- | --- |
+| **Nix** | `nix profile install github:0xrsydn/etalink` *(declarative NixOS server: [`docs/NIXOS.md`](docs/NIXOS.md))* |
+| **Cargo (Rust 1.94+)** | `cargo install --locked --git https://github.com/0xrsydn/etalink etalink-cli` *(add `etalink-server` on Linux)* |
+| **Docker** | `docker compose -f deploy/docker/compose.yml up -d` *(see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md))* |
+
+*(macOS builds the `etalink` CLI and `etalink mcp` natively; `etalink-server` runs on Linux or in Docker.)*
 
 ## Quickstart
 
